@@ -1,0 +1,34 @@
+# コンテナ同士を統合
+services:
+  app:
+  # 同じフォルダにいるDockerfileをビルド
+    build: .
+    # 左がPC、右がコンテナのポート
+    ports:
+      - "8000:8000"
+    environment:
+    # 種類とドライバ ://ユーザー   パスワード  場所  ポート   DB名
+      DATABASE_URL: postgresql+psycopg://learnpath:dbrk0908@db:5432/learnpath
+      # .envから読み取る
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+    # dbコンテナが先（コンテナは使い捨て）
+    depends_on:
+      - db
+
+  db:
+  # posgreのイメージをビルド
+    image: postgres:16
+    environment:
+    # ユーザー名
+      POSTGRES_USER: learnpath
+      # パスワード
+      POSTGRES_PASSWORD: dbrk0908
+      # DB名
+      POSTGRES_DB: learnpath   
+  # 保存先
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+# Dockerが管理する保存領域
+volumes:
+ pgdata:
