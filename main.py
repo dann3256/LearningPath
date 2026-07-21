@@ -5,7 +5,7 @@ from pydantic import BaseModel ,Field  # バリデーション（型チェック
 from google import genai
 from sqlalchemy import create_engine,Column, String ,Integer,ForeignKey# pythonのORM
 from sqlalchemy.orm import declarative_base ,sessionmaker
-
+from fastapi.responses import HTMLResponse
 
 load_dotenv()   # .envの環境変数を書き込み
 app = FastAPI()#アプリケーションインスタンス作成
@@ -105,3 +105,8 @@ def list_roadmaps():
 @app.get("/roadmaps/search/{keyword_id}")
 def keywordsearch(keyword_id:int):
     return session.query(Roadmap).filter(Roadmap.keyword_id ==keyword_id).all()
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    with open("static/index.html", encoding="utf-8") as f:
+        return f.read()

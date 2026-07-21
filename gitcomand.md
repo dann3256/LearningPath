@@ -33,8 +33,10 @@ git pull origin main
 ３．ブランチをmainブランチにマージ
 git merge ブランチ名
 
-４．ブランチ削除（ローカル）
+４．プッシュ
+
+５．ブランチ削除（ローカル）
 git branch -d ブランチ名
 
-５．ブランチ削除（リモート）
+６．ブランチ削除（リモート）
 git push origin --delete ブランチ名

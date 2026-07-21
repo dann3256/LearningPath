@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LearnPath</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f5f7fa; color: #1f2933; }
+  header { background: #1e3a8a; color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 20px; cursor: pointer; }
+  nav { margin-top: 8px; }
+  nav button { background: rgba(255,255,255,.15); color: #fff; border: none;
+    padding: 6px 12px; border-radius: 6px; margin-right: 8px; cursor: pointer; font-size: 14px; }
+  nav button:hover { background: rgba(255,255,255,.3); }
+  main { max-width: 720px; margin: 24px auto; padding: 0 16px; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .card { background: #fff; border: 1px solid #e4e7eb; border-radius: 10px; padding: 18px; margin-bottom: 14px; }
+  input { padding: 10px; border: 1px solid #cbd2d9; border-radius: 6px; width: 70%; font-size: 15px; }
+  .btn { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 6px;
+    cursor: pointer; font-size: 15px; }
+  .btn:hover { background: #1d4ed8; }
+  .step { border-left: 4px solid #2563eb; background: #eff4ff; border-radius: 6px;
+    padding: 10px 14px; margin: 10px 0; }
+  .step .t { font-weight: bold; }
+  .step .meta { color: #52606d; font-size: 13px; margin-top: 4px; }
+  .kw { display: inline-block; background: #e7f6f0; color: #059669; border: 1px solid #059669;
+    padding: 6px 12px; border-radius: 999px; margin: 4px; cursor: pointer; font-size: 14px; }
+  .kw:hover { background: #059669; color: #fff; }
+  .muted { color: #9aa5b1; }
+  .big-btn { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #e4e7eb;
+    border-radius: 10px; padding: 18px; margin-bottom: 12px; cursor: pointer; font-size: 16px; }
+  .big-btn:hover { border-color: #2563eb; }
+</style>
+</head>
+<body>
+<header>
+  <h1 onclick="show('home')">🧭 LearnPath</h1>
+  <nav>
+    <button onclick="show('home')">ホーム</button>
+    <button onclick="show('generate')">ロードマップ生成</button>
+    <button onclick="show('list')">一覧</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ホーム画面 -->
+  <section id="home" class="view active">
+    <div class="card">
+      <p>学びたいキーワードから、学習する順番（ロードマップ）を作ります。</p>
+    </div>
+    <button class="big-btn" onclick="show('generate')"> ロードマップを生成する</button>
+    <button class="big-btn" onclick="show('list')"> 保存したロードマップ一覧を見る</button>
+  </section>
+
+  <!-- 入力・出力画面 -->
+  <section id="generate" class="view">
+    <div class="card">
+      <input id="keyword" type="text" placeholder="例: Docker" onkeydown="if(event.key==='Enter')generate()">
+      <button class="btn" onclick="generate()">生成</button>
+    </div>
+    <div id="gen-result"></div>
+  </section>
+
+  <!-- 一覧画面 -->
+  <section id="list" class="view">
+    <div class="card">
+      <div id="kw-list" class="muted">読み込み中…</div>
+    </div>
+    <div id="list-result"></div>
+  </section>
+</main>
+
+<script>
+// 画面切り替え
+function show(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'list') loadKeywords();
+}
+
+// ステップ配列をHTMLに描画
+function renderSteps(steps) {
+  if (!Array.isArray(steps) || steps.length === 0) return '<p class="muted">データがありません。</p>';
+  return steps
+    .slice()
+    .sort((a, b) => (a.order || 0) - (b.order || 0))
+    .map(s => `
+      <div class="step">
+        <div class="t">${s.order}. ${escapeHtml(s.title)}</div>
+        <div class="meta">${escapeHtml(s.reason || '')} ／ 目安 ${s.learning_time ?? '-'}時間</div>
+      </div>`).join('');
+}
+
+// 生成
+async function generate() {
+  const keyword = document.getElementById('keyword').value.trim();
+  const box = document.getElementById('gen-result');
+  if (!keyword) { box.innerHTML = '<p class="muted">キーワードを入力してください。</p>'; return; }
+  box.innerHTML = '<p class="muted">生成中…（数秒かかります）</p>';
+  try {
+    const res = await fetch('/roadmap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keyword })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    box.innerHTML = `<div class="card"><h3>「${escapeHtml(keyword)}」の学習ロードマップ</h3>${renderSteps(data)}</div>`;
+  } catch (e) {
+    box.innerHTML = `<p class="muted">エラー: ${escapeHtml(e.message)}</p>`;
+  }
+}
+
+// 一覧: キーワードを読み込む
+async function loadKeywords() {
+  const box = document.getElementById('kw-list');
+  document.getElementById('list-result').innerHTML = '';
+  box.textContent = '読み込み中…';
+  try {
+    const res = await fetch('/keywords');
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) { box.innerHTML = '<span class="muted">まだ保存がありません。</span>'; return; }
+    box.innerHTML = data.map(k =>
+      `<span class="kw" onclick="loadOne(${k.id}, '${escapeHtml(k.keyword)}')">${escapeHtml(k.keyword)}</span>`
+    ).join('');
+  } catch (e) {
+    box.innerHTML = `<span class="muted">エラー: ${escapeHtml(e.message)}</span>`;
+  }
+}
+
+// 一覧: 選んだキーワードのステップを表示
+async function loadOne(id, keyword) {
+  const box = document.getElementById('list-result');
+  box.innerHTML = '<p class="muted">読み込み中…</p>';
+  try {
+    const res = await fetch('/roadmaps/search/' + id);
+    const data = await res.json();
+    box.innerHTML = `<div class="card"><h3>「${escapeHtml(keyword)}」</h3>${renderSteps(data)}</div>`;
+  } catch (e) {
+    box.innerHTML = `<p class="muted">エラー: ${escapeHtml(e.message)}</p>`;
+  }
+}
+
+// XSS対策の簡易エスケープ
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c =>
+    ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+</script>
+</body>
+</html>
